@@ -1,0 +1,31 @@
+name: team12-telemetry
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: telemetry_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+      POSTGRES_DB: telemetry
+    ports:
+      - "5432:5432"
+    volumes:
+      - telemetry_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d telemetry"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - telemetry_net
+
+volumes:
+  telemetry_pgdata:
+    driver: local
+
+networks:
+  telemetry_net:
+    driver: bridge
