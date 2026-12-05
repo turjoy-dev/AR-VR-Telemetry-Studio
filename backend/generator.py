@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import random
+import tempfile
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -15,7 +17,11 @@ try:
 except ImportError:
     from backend.db import get_conn, truncate_all_schemas
 
-LAST_INGESTION_PATH = Path(__file__).resolve().parent / "last_ingestion.json"
+LAST_INGESTION_PATH = (
+    Path(tempfile.gettempdir()) / "last_ingestion.json"
+    if os.getenv("VERCEL")
+    else Path(__file__).resolve().parent / "last_ingestion.json"
+)
 
 INTERACTION_EVENT_TYPES: frozenset[str] = frozenset(
     {"level_start", "interaction", "level_complete"}
@@ -611,9 +617,12 @@ def generate_and_load(
         "seed": effective_seed,
         **summary,
     }
-    LAST_INGESTION_PATH.write_text(
-        json.dumps(persisted, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    try:
+        LAST_INGESTION_PATH.write_text(
+            json.dumps(persisted, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
 
     return summary

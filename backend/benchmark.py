@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -12,7 +14,11 @@ try:
 except ImportError:
     from backend.db import get_conn
 
-LAST_INGESTION_PATH = Path(__file__).resolve().parent / "last_ingestion.json"
+LAST_INGESTION_PATH = (
+    Path(tempfile.gettempdir()) / "last_ingestion.json"
+    if os.getenv("VERCEL")
+    else Path(__file__).resolve().parent / "last_ingestion.json"
+)
 BYTES_PER_MB = 1024.0 * 1024.0
 
 SCHEMAS: tuple[str, ...] = ("wide", "event", "document")

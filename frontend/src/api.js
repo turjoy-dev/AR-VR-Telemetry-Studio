@@ -3,11 +3,13 @@ const CONFIGURED_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(
   ''
 );
 
-// Try same-origin Vite `/api` proxy first (avoids CORS & IPv6 ::1 issues),
-// with automatic fallback to explicit IPv4 backend URL.
-const CANDIDATE_BASES = Array.from(
-  new Set(['', CONFIGURED_BASE, 'http://127.0.0.1:8001', 'http://localhost:8001'])
-);
+// In production (Vercel), use same-origin `/api/*` (or explicit HTTPS VITE_API_BASE_URL).
+// In local dev, try Vite `/api` proxy first with automatic IPv4/localhost fallbacks.
+const CANDIDATE_BASES = import.meta.env.DEV
+  ? Array.from(
+      new Set(['', CONFIGURED_BASE, 'http://127.0.0.1:8001', 'http://localhost:8001'])
+    )
+  : Array.from(new Set([CONFIGURED_BASE || '']));
 
 async function fetchWithFallback(path, options) {
   let lastNetworkError = null;
@@ -32,7 +34,11 @@ async function fetchWithFallback(path, options) {
 
   throw (
     lastNetworkError ||
-    new Error('Cannot reach FastAPI backend on port 8001. Please ensure the backend server is running.')
+    new Error(
+      import.meta.env.DEV
+        ? 'Cannot reach FastAPI backend on port 8001. Please ensure the backend server is running.'
+        : 'Cannot reach the telemetry API backend. Please verify DATABASE_URL and Vercel API deployment.'
+    )
   );
 }
 
@@ -102,4 +108,5 @@ export function getBenchmarks(runs = 3) {
   });
 }
 
-export const API_BASE_URL = CONFIGURED_BASE || 'http://127.0.0.1:8001';
+export const API_BASE_URL =
+  CONFIGURED_BASE || (import.meta.env.DEV ? 'http://127.0.0.1:8001' : '');

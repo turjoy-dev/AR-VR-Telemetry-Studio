@@ -11,7 +11,8 @@ import psycopg
 from dotenv import load_dotenv
 
 ENV_PATH = Path(__file__).resolve().parent / ".env"
-load_dotenv(dotenv_path=ENV_PATH)
+if ENV_PATH.exists():
+    load_dotenv(dotenv_path=ENV_PATH)
 
 TABLE_NAMES: tuple[str, ...] = (
     "telemetry_wide",
@@ -25,9 +26,9 @@ TABLE_NAMES: tuple[str, ...] = (
 
 def get_database_url() -> str:
     """Return the PostgreSQL connection string from environment configuration."""
-    database_url = os.getenv("DATABASE_URL")
+    database_url = os.getenv("DATABASE_URL", "").strip()
     if not database_url:
-        raise RuntimeError(f"DATABASE_URL is not configured in {ENV_PATH}")
+        raise RuntimeError("DATABASE_URL environment variable is not configured.")
     # Ensure SSL is enabled automatically for Supabase cloud hosts
     if "supabase." in database_url and "sslmode=" not in database_url:
         sep = "&" if "?" in database_url else "?"
@@ -38,7 +39,11 @@ def get_database_url() -> str:
 @contextmanager
 def get_conn() -> Iterator[psycopg.Connection]:
     """Yield a PostgreSQL connection with automatic commit/rollback and cleanup."""
-    conn = psycopg.connect(get_database_url(), connect_timeout=10)
+    conn = psycopg.connect(
+        get_database_url(),
+        connect_timeout=10,
+        prepare_threshold=None,
+    )
     try:
         yield conn
         conn.commit()
