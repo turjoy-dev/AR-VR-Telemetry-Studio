@@ -28,13 +28,17 @@ def get_database_url() -> str:
     database_url = os.getenv("DATABASE_URL")
     if not database_url:
         raise RuntimeError(f"DATABASE_URL is not configured in {ENV_PATH}")
+    # Ensure SSL is enabled automatically for Supabase cloud hosts
+    if "supabase." in database_url and "sslmode=" not in database_url:
+        sep = "&" if "?" in database_url else "?"
+        database_url = f"{database_url}{sep}sslmode=require"
     return database_url
 
 
 @contextmanager
 def get_conn() -> Iterator[psycopg.Connection]:
     """Yield a PostgreSQL connection with automatic commit/rollback and cleanup."""
-    conn = psycopg.connect(get_database_url(), connect_timeout=5)
+    conn = psycopg.connect(get_database_url(), connect_timeout=10)
     try:
         yield conn
         conn.commit()
