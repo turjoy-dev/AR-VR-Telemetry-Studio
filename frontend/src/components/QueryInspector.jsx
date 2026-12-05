@@ -42,7 +42,7 @@ export default function QueryInspector({ benchmarkData, setBenchmarkData }) {
     setError(null);
     setLoading(true);
     try {
-      const data = await getBenchmarks(3);
+      const data = await getBenchmarks(import.meta.env.DEV ? 3 : 2);
       setBenchmarkData(data);
     } catch (err) {
       setError(
@@ -58,13 +58,13 @@ export default function QueryInspector({ benchmarkData, setBenchmarkData }) {
     setError(null);
     setLoading(true);
     try {
-      await generateData(20000, true);
-      const data = await getBenchmarks(3);
+      await generateData(10000, true);
+      const data = await getBenchmarks(import.meta.env.DEV ? 3 : 2);
       setBenchmarkData(data);
     } catch (err) {
       setError(
         err?.message ||
-          'Failed to generate sample events and load queries. Make sure the backend is running on port 8001.'
+          'Failed to generate sample events and load queries. Please verify the backend API and database connection.'
       );
     } finally {
       setLoading(false);
@@ -189,7 +189,7 @@ export default function QueryInspector({ benchmarkData, setBenchmarkData }) {
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 disabled:opacity-50 transition-colors cursor-pointer"
             >
               <Sparkles className="w-4 h-4 text-amber-500" />
-              <span>Generate 20k Demo &amp; Load SQL</span>
+              <span>Generate 10k Demo &amp; Load SQL</span>
             </button>
           </div>
         </section>

@@ -32,11 +32,12 @@ import { SCHEMA_META, SCHEMA_ORDER } from '../constants/schemas.js';
 
 const DATASET_SIZES = [
   { label: '10k', value: 10000 },
+  { label: '25k', value: 25000 },
   { label: '50k', value: 50000 },
   { label: '100k', value: 100000 },
-  { label: '250k', value: 250000 },
-  { label: '500k', value: 500000 },
 ];
+
+const BENCHMARK_RUNS = import.meta.env.DEV ? 3 : 2;
 
 const PROGRESS_STEPS = [
   { id: 1, label: '1. Generating & Bulk Loading' },
@@ -139,7 +140,7 @@ export default function BenchmarkStudio({
   setBenchmarkData,
   onDataUpdated,
 }) {
-  const [selectedSize, setSelectedSize] = useState(50000);
+  const [selectedSize, setSelectedSize] = useState(10000);
   const [isRunning, setIsRunning] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
   const [skipGenerateStep, setSkipGenerateStep] = useState(false);
@@ -153,22 +154,31 @@ export default function BenchmarkStudio({
     setActiveStep(1);
 
     try {
-      await generateData(targetCount, true);
+      const genData = await generateData(targetCount, true);
       if (typeof onDataUpdated === 'function') {
         onDataUpdated();
       }
 
       setActiveStep(2);
-      const data = await getBenchmarks(3);
+      const data = await getBenchmarks(BENCHMARK_RUNS);
 
       setActiveStep(3);
       await new Promise((resolve) => setTimeout(resolve, 220));
-      setBenchmarkData(data);
+      setBenchmarkData({
+        ...data,
+        ingestion: data.ingestion || genData?.ingestion || null,
+      });
     } catch (err) {
-      setError(
-        err?.message ||
-          'Failed to generate data or execute benchmarks. Is the FastAPI backend running on port 8001?'
-      );
+      if (err?.status === 504) {
+        setError(
+          'Request timed out (504) on the 60s serverless limit. Try a smaller dataset size (10k–25k) or click "Run Queries on Current DB".'
+        );
+      } else {
+        setError(
+          err?.message ||
+            'Failed to generate data or execute benchmarks. Please verify the backend API and database connection.'
+        );
+      }
     } finally {
       setIsRunning(false);
       setActiveStep(0);
@@ -182,15 +192,21 @@ export default function BenchmarkStudio({
     setActiveStep(2);
 
     try {
-      const data = await getBenchmarks(3);
+      const data = await getBenchmarks(BENCHMARK_RUNS);
       setActiveStep(3);
       await new Promise((resolve) => setTimeout(resolve, 220));
       setBenchmarkData(data);
     } catch (err) {
-      setError(
-        err?.message ||
-          'Unable to run benchmarks. Make sure the backend is online and telemetry data is loaded.'
-      );
+      if (err?.status === 504) {
+        setError(
+          'Benchmark query timed out (504). Try again or generate a 10k dataset for faster cloud benchmarks.'
+        );
+      } else {
+        setError(
+          err?.message ||
+            'Unable to run benchmarks. Make sure the backend is online and telemetry data is loaded.'
+        );
+      }
     } finally {
       setIsRunning(false);
       setActiveStep(0);
@@ -512,13 +528,13 @@ export default function BenchmarkStudio({
             <button
               type="button"
               onClick={() => {
-                setSelectedSize(20000);
-                runFullPipeline(20000);
+                setSelectedSize(10000);
+                runFullPipeline(10000);
               }}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition-colors cursor-pointer"
             >
               <Sparkles className="w-4 h-4 text-amber-500" />
-              <span>Run Quick 20k Demo</span>
+              <span>Run Quick 10k Demo</span>
             </button>
           </div>
         </section>
@@ -724,7 +740,7 @@ export default function BenchmarkStudio({
                   Analytics Query Latency (ms)
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Lower is better · Avg over 3 timed runs
+                  Lower is better · Avg over {BENCHMARK_RUNS} timed runs
                 </p>
               </div>
               <div className="h-[280px] w-full">
