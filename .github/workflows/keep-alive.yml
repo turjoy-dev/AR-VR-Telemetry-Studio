@@ -1,4 +1,4 @@
-name: Keep Supabase Database Active
+name: Keep Supabase Database Active (2-Month Window)
 
 on:
   schedule:
@@ -9,10 +9,21 @@ on:
 jobs:
   ping-health:
     runs-on: ubuntu-latest
+    env:
+      STOP_AFTER: "2027-02-06"
     steps:
-      - name: Ping SpatialPulse Backend Health Endpoint
+      - name: Check 2-month auto-stop cutoff and ping backend
         run: |
-          response=$(curl --fail --silent --show-error --max-time 30 \
+          TODAY=$(date -u +%Y-%m-%d)
+          echo "Current UTC date: $TODAY | Auto-stop cutoff: $STOP_AFTER"
+
+          if [[ "$TODAY" > "$STOP_AFTER" ]]; then
+            echo "2-month keep-alive window ended (after $STOP_AFTER). Skipping ping so Supabase can auto-pause."
+            exit 0
+          fi
+
+          response=$(curl --fail --silent --show-error --retry 3 --retry-delay 5 --max-time 30 \
             https://ar-vr-telemetry-studio.vercel.app/api/health)
           echo "Health response: $response"
           echo "$response" | grep -q '"connected"'
+          echo "Supabase database is active and healthy."
